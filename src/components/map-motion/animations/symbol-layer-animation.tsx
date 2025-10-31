@@ -1,78 +1,45 @@
-'use client';
 
-import { useEffect } from 'react';
-import { Layer, Source, useMap } from 'react-map-gl';
-import { useAssetAnimation } from '@/hooks/use-asset-animation';
-import { MarkerIcon } from '../marker-icon';
-import { renderToString } from 'react-dom/server';
-import type { AnimationProps } from '../types';
-import type { FeatureCollection, Point } from 'geojson';
+import { Layer, Source } from 'react-map-gl/maplibre';
+import { useAssetAnimation } from '../../../hooks/use-asset-animation';
+import type { AnimationProps, Asset } from '../types';
+import type { Feature, Point } from 'geojson';
 
-const ICON_ID = 'pulsing-dot';
-
-function SymbolImageLoader() {
-  const { current: map } = useMap();
-  useEffect(() => {
-    if (!map) return;
-    
-    const onMapLoad = () => {
-      if (map.hasImage(ICON_ID)) return;
-      
-      const svgString = renderToString(<MarkerIcon className="text-primary" />);
-      const image = new Image(32, 32);
-      image.onload = () => {
-        if (!map.hasImage(ICON_ID)) {
-          map.addImage(ICON_ID, image);
-        }
-      };
-      image.src = `data:image/svg+xml;base64,${btoa(svgString)}`;
-    };
-
-    if (map.isStyleLoaded()) {
-      onMapLoad();
-    } else {
-      map.on('load', onMapLoad);
-    }
-    
-    return () => {
-      map.off('load', onMapLoad);
-    };
-  }, [map]);
-  return null;
-}
-
-export default function SymbolLayerAnimation({ mapPaths, isPlaying, speed, resetKey }: AnimationProps) {
+// This component animates an asset using a SymbolLayer.
+// It now receives the airplaneLoaded status from its parent.
+export default function SymbolLayerAnimation({ mapPaths, isPlaying, speed, resetKey, airplaneLoaded }: AnimationProps) {
   const assets = useAssetAnimation({ mapPaths, isPlaying, speed, resetKey });
 
-  const geojson: FeatureCollection<Point> = {
+  const geojsonData: GeoJSON.FeatureCollection<GeoJSON.Point> = {
     type: 'FeatureCollection',
-    features: assets.filter(asset => asset.point).map(asset => ({
-      ...asset.point!,
-      properties: {
-        ...asset.point!.properties,
-        bearing: asset.bearing
-      }
-    })),
+    features: assets
+      .map((asset: Asset) => asset.point)
+      .filter((point): point is Feature<Point> => point !== null),
   };
-  
+
+  geojsonData.features.forEach((feature, i) => {
+    if (assets[i]) {
+      feature.properties = { ...feature.properties, bearing: assets[i].bearing };
+    }
+  });
+
+  // Render the layer only if the airplane icon has been loaded by the parent map component.
+  if (!airplaneLoaded) return null;
+
   return (
-    <>
-      <SymbolImageLoader />
-      <Source id="asset-source" type="geojson" data={geojson}>
-        <Layer
-          id="asset-layer"
-          type="symbol"
-          source="asset-source"
-          layout={{
-            'icon-image': ICON_ID,
-            'icon-size': 1,
-            'icon-rotate': ['get', 'bearing'],
-            'icon-rotation-alignment': 'map',
-            'icon-allow-overlap': true,
-            'icon-ignore-placement': true,
-          }}
-        />
-      </Source>
-    </>
+    <Source id="symbol-layer-animation" type="geojson" data={geojsonData}>
+      <Layer
+        id="symbol-layer"
+        type="symbol"
+        source="symbol-layer-animation"
+        layout={{
+          'icon-image': 'airplane',
+          'icon-size': 0.5,
+          'icon-rotate': ['get', 'bearing'],
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+        }}
+        paint={{}}
+      />
+    </Source>
   );
 }

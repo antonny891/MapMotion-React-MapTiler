@@ -16,4 +16,5 @@ export type AnimationProps = {
   isPlaying: boolean;
   speed: number;
   resetKey: number;
+  airplaneLoaded?: boolean; // Make it optional as other components might not need it
 };

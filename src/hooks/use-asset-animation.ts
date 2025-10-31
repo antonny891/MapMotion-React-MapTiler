@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { along, bearing as turfBearing, length as turfLength, point } from '@turf/turf';
+import * as turf from '@turf/turf';
 import type { Feature, Point } from 'geojson';
 import type { Asset, MapPath } from '@/components/map-motion/types';
 
@@ -23,7 +23,7 @@ export function useAssetAnimation({ mapPaths, isPlaying, speed, resetKey }: UseA
   useEffect(() => {
     lastProgresses.current = mapPaths.map(() => 0);
     setAssets(mapPaths.map(mp => ({
-        point: along(mp.route, 0),
+        point: turf.along(mp.route, 0),
         bearing: 0
     })));
   }, [resetKey, mapPaths]);
@@ -40,7 +40,7 @@ export function useAssetAnimation({ mapPaths, isPlaying, speed, resetKey }: UseA
 
     const pathData = mapPaths.map(mp => ({
         route: mp.route,
-        totalDistance: turfLength(mp.route, { units: 'kilometers' })
+        totalDistance: turf.length(mp.route, { units: 'kilometers' })
     }));
 
     const animate = (timestamp: number) => {
@@ -55,19 +55,19 @@ export function useAssetAnimation({ mapPaths, isPlaying, speed, resetKey }: UseA
         
         if (pd.totalDistance === 0) return assets[index];
         
-        const currentPoint = along(pd.route, distanceCovered);
+        const currentPoint = turf.along(pd.route, distanceCovered);
         const nextPointDistance = Math.min(pd.totalDistance, distanceCovered + 0.1);
-        const nextPoint = along(pd.route, nextPointDistance);
+        const nextPoint = turf.along(pd.route, nextPointDistance);
         
         let newBearing = assets[index]?.bearing || 0;
         if(currentPoint.geometry.coordinates.join(',') !== nextPoint.geometry.coordinates.join(',')){
-            newBearing = turfBearing(currentPoint, nextPoint);
+            newBearing = turf.bearing(currentPoint, nextPoint);
         }
 
         if (distanceCovered >= pd.totalDistance) {
           lastProgresses.current[index] = pd.totalDistance;
           // Stop this asset's animation or loop
-          const endPoint = along(pd.route, pd.totalDistance);
+          const endPoint = turf.along(pd.route, pd.totalDistance);
           return { point: endPoint, bearing: newBearing };
         } else {
            lastProgresses.current[index] = distanceCovered;

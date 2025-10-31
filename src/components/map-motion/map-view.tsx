@@ -1,3 +1,4 @@
+
 'use client';
 
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -10,12 +11,19 @@ import HtmlMarkerAnimation from './animations/html-marker-animation';
 import CanvasLayerAnimation from './animations/canvas-layer-animation';
 import { lineString } from '@turf/turf';
 import type { MapPath } from './types';
+import FpsCounter from './fps-counter';
+
+// PLEASE REPLACE THIS WITH YOUR OWN MAPTILER API KEY
+const MAPTILER_API_KEY = 'Dehrzv0pxREDIadvtfGE';
+
+const airplaneSVG = `<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="%230000FF"><path d="m22 2-7 20-4-9-9-4Z"/></svg>`;
+const airplaneDataURL = `data:image/svg+xml,${airplaneSVG}`;
 
 const baseRoute = lineString([
-  [-74.0060, 40.7128], // NYC City Hall
-  [-73.985428, 40.748817], // Empire State Building
-  [-73.9780, 40.7634], // Central Park South
-  [-73.9654, 40.7829], // Metropolitan Museum of Art
+  [-74.0060, 40.7128],
+  [-73.985428, 40.748817],
+  [-73.9780, 40.7634],
+  [-73.9654, 40.7829],
 ]);
 
 const baseMapPath = {
@@ -39,6 +47,25 @@ export default function MapView({ animationMethod, isPlaying, speed, resetKey, i
     bearing: 0,
   });
 
+  const [airplaneLoaded, setAirplaneLoaded] = useState(false);
+
+  const onMapLoad = (evt: maplibregl.MapLibreEvent) => {
+    const map = evt.target;
+    // @ts-ignore - This is a workaround for a type definition issue
+    map.loadImage(airplaneDataURL, function(error, image) {
+      if (error) {
+        console.error('Error loading image:', error);
+        return;
+      }
+      if (image) {
+        if (!map.hasImage('airplane')) {
+            map.addImage('airplane', image, { sdf: false });
+        }
+        setAirplaneLoaded(true);
+      }
+    });
+  };
+
   const mapPaths: MapPath[] = useMemo(() => {
     if (!isPerfTest) return [baseMapPath];
     
@@ -57,38 +84,51 @@ export default function MapView({ animationMethod, isPlaying, speed, resetKey, i
     canvas: CanvasLayerAnimation,
   }[animationMethod];
 
+  if (!MAPTILER_API_KEY) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-gray-200">
+        <p className="text-red-600 font-semibold">Error: Please add your MapTiler API key in src/components/map-motion/map-view.tsx</p>
+      </div>
+    )
+  }
+
   return (
-    <Map
-      {...viewState}
-      onMove={evt => setViewState(evt.viewState)}
-      mapLib={maplibregl}
-      mapStyle="https://api.maptiler.com/maps/dataviz/style.json?key=s13o3p4MMF3r4ySqug46"
-      style={{ width: '100%', height: '100%' }}
-      antialias
-    >
-      <Source id="route-source" type="geojson" data={{
-        type: 'FeatureCollection',
-        features: mapPaths.map(p => p.route)
-      }}>
-        <Layer
-          id="route-layer"
-          type="line"
-          paint={{
-            'line-color': 'hsl(var(--primary))',
-            'line-width': isPerfTest ? 1 : 3,
-            'line-opacity': isPerfTest ? 0.3 : 0.7
-          }}
-        />
-      </Source>
-      
-      {AnimationComponent && (
-        <AnimationComponent
-          mapPaths={mapPaths}
-          isPlaying={isPlaying}
-          speed={speed}
-          resetKey={resetKey}
-        />
-      )}
-    </Map>
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <FpsCounter />
+      <Map
+        {...viewState}
+        onMove={evt => setViewState(evt.viewState)}
+        onLoad={onMapLoad}
+        mapLib={maplibregl}
+        mapStyle={`https://api.maptiler.com/maps/dataviz/style.json?key=${MAPTILER_API_KEY}`}
+        style={{ width: '100%', height: '100%' }}
+        antialias
+      >
+        <Source id="route-source" type="geojson" data={{
+          type: 'FeatureCollection',
+          features: mapPaths.map(p => p.route)
+        }}>
+          <Layer
+            id="route-layer"
+            type="line"
+            paint={{
+              'line-color': '#000000',
+              'line-width': isPerfTest ? 1 : 3,
+              'line-opacity': isPerfTest ? 0.3 : 0.7
+            }}
+          />
+        </Source>
+        
+        {AnimationComponent && (
+          <AnimationComponent
+            mapPaths={mapPaths}
+            isPlaying={isPlaying}
+            speed={speed}
+            resetKey={resetKey}
+            airplaneLoaded={airplaneLoaded}
+          />
+        )}
+      </Map>
+    </div>
   );
 }
